@@ -1,10 +1,10 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { getLesson } from "@/lib/content";
 import { TableOfContents } from "@/components/wiki/table-of-contents";
 import { NextUpCard, PrereqCard } from "@/components/wiki/lesson-nav";
-import { findLesson, nextUp, prereqItems, suggestedStart } from "@/lib/lesson-graph";
+import { findLesson, prereqItems } from "@/lib/lesson-graph";
 import type { LessonNode } from "@/lib/lesson-graph";
 import { catalog } from "@/content/catalog";
 import type { Metadata } from "next";
@@ -32,11 +32,7 @@ export async function generateMetadata({
 
 type H1Props = { children?: ReactNode; id?: string; className?: string };
 
-/**
- * 把卡片挂在 MDX 正文的第一个 h1 之后 —— 即课程标题下方。
- * 56 个 MDX 实测：首个 `# ` 行都在第 6 行以前（frontmatter 之后紧跟标题），
- * 所以"第一个 h1"恒等于课程标题；后续 h1（少数课程正文里有）原样渲染。
- */
+// 保留 MDX 生成的标题文本和锚点，只在首个标题后插入先修链接。
 function h1WithCard(card: ReactNode) {
   let injected = false;
   return function H1({ children, id, className }: H1Props) {
@@ -60,64 +56,21 @@ function h1WithCard(card: ReactNode) {
 }
 
 function LessonPlaceholder({ node }: { node: LessonNode }) {
-  const up = nextUp(node);
   return (
-    <div style={{ maxWidth: "42rem" }}>
-      <p
-        style={{
-          fontSize: "0.75rem",
-          letterSpacing: "0.08em",
-          textTransform: "uppercase",
-          color: "var(--muted-foreground)",
-          marginBottom: "0.5rem",
-        }}
-      >
-        {node.chapterTitle}
-      </p>
-      <h1
-        style={{
-          fontSize: "2rem",
-          fontWeight: 800,
-          lineHeight: 1.25,
-          color: "var(--foreground)",
-          marginBottom: "1.25rem",
-        }}
-      >
-        {node.title}
-      </h1>
-      <div
-        style={{
-          border: "1px solid var(--border)",
-          borderRadius: "0.5rem",
-          background: "var(--card)",
-          padding: "1.5rem",
-        }}
-      >
-        <p style={{ fontWeight: 600, color: "var(--foreground)", marginBottom: "0.5rem" }}>
-          本课尚未编写
-        </p>
-        <p style={{ color: "var(--muted-foreground)", lineHeight: 1.75, margin: 0 }}>
-          这门课已登记在目录中，正文、交互仿真与讨论记录仍在编写计划内。
-        </p>
-      </div>
-      <div style={{ marginTop: "1.5rem" }}>
-        <PrereqCard
-          items={prereqItems(node)}
-          chapterTitle={node.chapterTitle}
-          selfKey={node.key}
-          start={suggestedStart(node.chapter)}
-        />
-      </div>
-      <NextUpCard
-        sameChapter={up.sameChapter}
-        nextChapter={up.nextChapter}
-        chapterTitle={node.chapterTitle}
-      />
-      <p style={{ marginTop: "1.5rem" }}>
-        <Link href="/" style={{ color: "var(--foreground)", textDecoration: "underline" }}>
-          返回课程目录
-        </Link>
-      </p>
+    <div className="unavailable">
+      <p className="lesson-index">{node.chapterTitle}</p>
+      <h1>{node.title}</h1>
+      <p>本课暂未开放。</p>
+      <PrereqCard items={prereqItems(node)} />
+      <Link href="/">返回课程目录 →</Link>
+    </div>
+  );
+}
+
+function LessonTable(props: ComponentProps<"table">) {
+  return (
+    <div className="reading-table" tabIndex={0} role="region" aria-label="表格">
+      <table {...props} />
     </div>
   );
 }
@@ -135,39 +88,24 @@ export default async function LessonPage({
     return <LessonPlaceholder node={node} />;
   }
 
-  const card = node ? (
-    <PrereqCard
-      items={prereqItems(node)}
-      chapterTitle={node.chapterTitle}
-      selfKey={node.key}
-      start={suggestedStart(node.chapter)}
-    />
-  ) : null;
-
-  const data = await getLesson(
-    params.chapter,
-    params.lesson,
-    card ? { h1: h1WithCard(card) } : undefined
-  );
-
-  const up = node ? nextUp(node) : null;
+  const card = <PrereqCard items={prereqItems(node)} />;
+  const data = await getLesson(params.chapter, params.lesson, {
+    h1: h1WithCard(card),
+    table: LessonTable,
+  });
 
   return (
-    <div className="flex gap-8">
-      <div style={{ flex: "1 1 0%", minWidth: 0 }}>
-        <article className="prose prose-slate dark:prose-invert max-w-none">{data.content}</article>
-        {node && up && (
-          <NextUpCard
-            sameChapter={up.sameChapter}
-            nextChapter={up.nextChapter}
-            chapterTitle={node.chapterTitle}
-          />
-        )}
-      </div>
-      <aside className="hidden xl:block w-64 shrink-0">
-        <div className="sticky top-8">
-          <TableOfContents />
+    <div className="lesson-layout">
+      <div className="lesson-sheet">
+        <div className="lesson-index">
+          <Link href={`/#chapter-${node.chapter}`}>第 {node.chapterIndex + 1} 章　{node.chapterTitle}</Link>
+          <span>/</span> 第 {node.position} 课
         </div>
+        <article className="prose textbook">{data.content}</article>
+        <NextUpCard href={node.href} />
+      </div>
+      <aside className="section-rail">
+        <TableOfContents key={node.key} />
       </aside>
     </div>
   );

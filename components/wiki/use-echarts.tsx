@@ -16,17 +16,14 @@ export function useECharts(option: EChartsOption) {
     }
 
     instanceRef.current.setOption(option, true);
-
-    const handleResize = () => instanceRef.current?.resize();
-    window.addEventListener("resize", handleResize);
-
-    return () => {
-      window.removeEventListener("resize", handleResize);
-    };
   }, [option]);
 
   useEffect(() => {
+    // Focus mode changes the reading column without a window resize.
+    const observer = new ResizeObserver(() => instanceRef.current?.resize());
+    if (chartRef.current) observer.observe(chartRef.current);
     return () => {
+      observer.disconnect();
       instanceRef.current?.dispose();
       instanceRef.current = null;
     };

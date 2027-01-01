@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { cn } from "@/lib/utils";
+import { ArrowUp, List } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
 interface Heading {
   id: string;
@@ -9,57 +9,68 @@ interface Heading {
   level: number;
 }
 
-export function TableOfContents() {
+export function TableOfContents({ onNavigate }: { onNavigate?: () => void }) {
   const [headings, setHeadings] = useState<Heading[]>([]);
   const [activeId, setActiveId] = useState("");
+  const list = useRef<HTMLUListElement>(null);
 
   useEffect(() => {
-    const elements = Array.from(
-      document.querySelectorAll("article h2, article h3")
-    );
-    const mapped = elements.map((el) => ({
-      id: el.id || (el.textContent ?? "").replace(/\s+/g, "-").toLowerCase(),
-      text: el.textContent ?? "",
+    const elements = Array.from(document.querySelectorAll<HTMLElement>("article :is(h2,h3)[id]"));
+    setHeadings(elements.map(el => ({
+      id: el.id,
+      text: el.innerText,
       level: Number(el.tagName[1]),
-    }));
-    elements.forEach((el) => {
-      if (!el.id)
-        el.id = (el.textContent ?? "").replace(/\s+/g, "-").toLowerCase();
-    });
-    setHeadings(mapped);
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((e) => e.isIntersecting)
-          .map((e) => e.target.id);
-        if (visible.length) setActiveId(visible[0]);
-      },
-      { rootMargin: "-20% 0px -60% 0px" }
-    );
-
-    elements.forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
+    })));
+    let frame = 0;
+    function update() {
+      frame = 0;
+      const threshold = Math.max(105, window.innerHeight * 0.18);
+      let active = elements[0];
+      for (const el of elements) {
+        if (el.getBoundingClientRect().top > threshold) break;
+        active = el;
+      }
+      if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2) {
+        active = elements[elements.length - 1];
+      }
+      if (active) setActiveId(active.id);
+    }
+    function schedule() {
+      if (!frame) frame = requestAnimationFrame(update);
+    }
+    update();
+    const observer = new ResizeObserver(schedule);
+    observer.observe(document.body);
+    window.addEventListener("scroll", schedule);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", schedule);
+    };
   }, []);
 
+  useEffect(() => {
+    const ul = list.current;
+    const item = ul?.querySelector<HTMLElement>('[aria-current="location"]');
+    if (!ul || !item) return;
+    const top = item.offsetTop - ul.scrollTop;
+    if (top < 0 || top + item.offsetHeight > ul.clientHeight) {
+      ul.scrollTop = item.offsetTop - ul.clientHeight / 3;
+    }
+  }, [activeId]);
+
   return (
-    <div className="border rounded-lg p-4 bg-muted/30">
-      <p className="font-semibold mb-3 text-sm">目录</p>
-      <ul className="space-y-1 text-sm">
-        {headings.map((h) => (
-          <li key={h.id} className={cn(h.level === 3 && "pl-4")}>
-            <a
-              href={`#${h.id}`}
-              className={cn(
-                "block py-1 px-2 -mx-2 rounded-md text-foreground/70 hover:text-foreground hover:bg-muted transition-colors",
-                activeId === h.id && "text-foreground font-medium bg-muted"
-              )}
-            >
-              {h.text}
-            </a>
+    <nav aria-label="本课目录" className="lesson-toc">
+      <div className="rail-title"><List size={17} aria-hidden />本课目录</div>
+      <ul ref={list}>
+        {headings.map(h => (
+          <li key={h.id} data-level={h.level}>
+            <a href={`#${h.id}`} onClick={onNavigate}
+              aria-current={activeId === h.id ? "location" : undefined}>{h.text}</a>
           </li>
         ))}
       </ul>
-    </div>
+      <a className="to-top" href="#reading-start" onClick={onNavigate}><ArrowUp size={15} aria-hidden />回到顶部</a>
+    </nav>
   );
 }

@@ -11,8 +11,12 @@ import { wikiComponents } from "@/lib/wiki-components";
 import { logger } from "@/lib/logger";
 import { rehypeBasePath } from "./mdx-base-path.mjs";
 import {rehypePythonPolicy} from './mdx-python-policy.mjs';
+import { catalog } from "@/content/catalog";
 import pythonSupport from './python-support.json';
 
+const unavailable = new Set(catalog.flatMap(ch =>
+  ch.lessons.filter(l => l.status === "empty").map(l => `/${ch.slug}/${l.slug}`)
+));
 const contentDir = path.join(process.cwd(), "content");
 
 export interface LessonMeta {
@@ -62,7 +66,7 @@ async function compileLessonSource(
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           remarkPlugins: headingRemarkPlugins as any,
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          rehypePlugins: [...headingRehypePlugins(lessonKey), [rehypePrettyCode, { theme: "github-light" }], [rehypeBasePath, {basePath: process.env.NEXT_PUBLIC_BASE_PATH || ""}], [rehypePythonPolicy, {lessonKey, policy: pythonSupport}]] as any,
+          rehypePlugins: [...headingRehypePlugins(lessonKey), [rehypePrettyCode, { theme: "github-light" }], [rehypeBasePath, {basePath: process.env.NEXT_PUBLIC_BASE_PATH || "", unavailable}], [rehypePythonPolicy, {lessonKey, policy: pythonSupport}]] as any,
         },
       },
       components: {

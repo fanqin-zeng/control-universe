@@ -138,10 +138,13 @@ export async function verifyReproducibility(){
     check(JSON.stringify(report.rounds[0].environment.versions)===JSON.stringify(report.rounds[1].environment.versions),'library versions identical');
     check(JSON.stringify(report.rounds[0].cells.map(c=>c.stream))===JSON.stringify(report.rounds[1].cells.map(c=>c.stream)),'actual cell streams identical across clean runs');
     command(['scripts/nb-cells.mjs','verify','modern/multivariable-systems','--require-kernel','--port','1'],1,/FAIL 严格模式/);
-    const placeholder=await directHttp(8080,'/math/linear-algebra-basics'),missing=await directHttp(8080,'/modern/i04-not-in-catalog'),redirect=await directHttp(8080,'/modern/linear-system-theory');
-    check(placeholder.status===200&&placeholder.text.includes('本课尚未编写'),'empty placeholder');check(missing.status===404,'unknown page 404');
+    const emptyPath=catalog.flatMap(ch=>ch.lessons.filter(l=>l.status==='empty').map(l=>'/'+ch.slug+'/'+l.slug))[0];
+    const placeholder=emptyPath ? await directHttp(8080,emptyPath) : null;
+    const missing=await directHttp(8080,'/modern/i04-not-in-catalog'),redirect=await directHttp(8080,'/modern/linear-system-theory');
+    if(emptyPath)check(placeholder.status===200&&placeholder.text.includes('本课暂未开放'),'empty placeholder');
+    check(missing.status===404,'unknown page 404');
     check(redirect.status===308&&redirect.headers.location?.endsWith('/modern/lyapunov-modern'),'legacy URL 308');
-    report.routes={placeholder:placeholder.status,unknown:missing.status,redirect:redirect.status,location:redirect.headers.location};
+    report.routes={placeholder:placeholder?.status ?? null,unknown:missing.status,redirect:redirect.status,location:redirect.headers.location};
   }catch(error){report.failure=error.message;}
   finally{
     for(const id of owned){try{await kernel('/api/notebook/'+id,'DELETE');}catch(error){report.failure??='cleanup: '+error.message;}}
