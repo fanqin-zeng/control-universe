@@ -12,9 +12,8 @@ function apply(type: NlType, u: number, p: number, prevY: number, dir: number): 
     return u + p * (dir === 0 ? 1 : dir);
   }
   if (type === "backlash") {
-    if (dir > 0) return Math.max(prevY, u - p);
-    if (dir < 0) return Math.min(prevY, u + p);
-    return prevY;
+    // The sampled turning point is still a displacement step, even when du/dt = 0.
+    return Math.min(Math.max(prevY, u - p), u + p);
   }
   if (type === "saturation") return Math.min(Math.max(u, -p), p);
   if (type === "deadzone") return u > p ? u - p : u < -p ? u + p : 0;

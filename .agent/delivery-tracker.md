@@ -85,7 +85,7 @@
 
 | 课程 | 状态 |
 |------|------|
-| [x] 非线性系统 (nonlinear-characteristics) | 学期3重构：11短H2、六类型Explorer、5份Notebook/5cell、7题与答案；修连续性/THD/耗能/局部边界及PI推导，30组组件独立核；43旧ID兼容；日志 docs/discuss-log/semester-03/05-nonlinear/01-nonlinear-characteristics.md；验收 .agent/semester-03/nonlinear-01/acceptance.md；长扫描来源与后续W13见followup.md |
+| [x] 非线性系统 (nonlinear-characteristics) | 学期3重构：11短H2、六类型Explorer、5份Notebook/5cell、7题与答案；修连续性/THD/耗能/局部边界及PI推导，30组组件独立核；43旧ID兼容；日志 docs/discuss-log/semester-03/05-nonlinear/01-nonlinear-characteristics.md；验收 .agent/semester-03/nonlinear-01/acceptance.md；长扫描来源与后续W13见followup.md。学期4样课保留原路由，新增换向演示，W15 已复算。详见 .agent/semester-04/nonlinear-01/acceptance.md |
 | [x] 相平面 (phase-plane) | 学期3 NONLINEAR-02重构：15短H2，保留原12Notebook/六题，补摩擦局部核验与答案复算，共14Notebook/27cell；两原组件纠错并独立核验，25旧ID兼容。Phase1–4日志 docs/discuss-log/semester-03/05-nonlinear/02-phase-plane.md；最终验收/实际master回执见.agent/semester-03/nonlinear-02/acceptance.md。历史semester-01日志保留；W13后续NONLINEAR-12未完成。 |
 | [x] Lyapunov稳定性 (lyapunov-stability) | semester-03 NONLINEAR-03：1个交互组件、6份Notebook/10cell、6题；本期讨论日志 docs/discuss-log/semester-03/05-nonlinear/03-lyapunov-stability.md；验收 .agent/semester-03/nonlinear-03/acceptance.md；旧semester-01日志保留 |
 | [x] 描述函数 (describing-function) | semester-03 NONLINEAR-04：2个交互组件、7份Notebook/22cell、6题；本期日志 docs/discuss-log/semester-03/05-nonlinear/04-describing-function.md；验收 .agent/semester-03/nonlinear-04/acceptance.md；旧semester-01日志保留 |

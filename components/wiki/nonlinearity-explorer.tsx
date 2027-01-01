@@ -58,7 +58,7 @@ const SPEC: Record<NlType, Spec> = {
   },
   relay: {
     name: "理想继电器",
-    formula: "y = M·sign(u)",
+    formula: "u ≥ 0 时取 M，u < 0 时取 −M",
     memory: false,
     pLabel: "M（输出幅值）",
     pMin: 0.2,
@@ -90,7 +90,7 @@ const SPEC: Record<NlType, Spec> = {
   },
   hysteresis: {
     name: "滞环",
-    formula: "y = k·u ± c（k = 1，符号由 du 的方向决定）",
+    formula: "上升时 y = u + c，下降时 y = u − c",
     memory: true,
     pLabel: "c（滞环半宽）",
     pMin: 0.05,
@@ -106,7 +106,7 @@ const SPEC: Record<NlType, Spec> = {
   },
   backlash: {
     name: "间隙",
-    formula: "路径依赖递推，半宽 b（k = 1）",
+    formula: "半宽 b，换向后先走空程",
     memory: true,
     pLabel: "b（间隙半宽）",
     pMin: 0.05,
@@ -131,7 +131,95 @@ const ORDER: NlType[] = [
   "cubic",
 ];
 
-export function NonlinearityExplorer() {
+// Keep integer tenths of a millimetre so reversing the slider cannot drift.
+const halfGap = Math.round(SPEC.backlash.pDef * 10);
+const travel = Math.round(SPEC.backlash.aDef * 10);
+function movePin(drawer: number, pin: number) {
+  return { pin, drawer: Math.max(pin - halfGap, Math.min(drawer, pin + halfGap)) };
+}
+function returnToLine(side: number) {
+  const end = movePin(0, side * travel);
+  return movePin(end.drawer, 0);
+}
+function mm(ticks: number) {
+  return (ticks / 10).toFixed(1).replace("-", "−");
+}
+
+function DrawerDemo() {
+  const [{ pin, drawer }, setPosition] = useState(() => returnToLine(-1));
+  const contact = pin - drawer;
+  const message = contact === halfGap ? "销钉抵住右壁" : contact === -halfGap ? "销钉抵住左壁" : "销钉在空程内，抽屉不动";
+  const unit = 10;
+  const radius = 10;
+  const slot = halfGap * unit + radius;
+  const cx = 200 + drawer * unit;
+  const px = 200 + pin * unit;
+  const button = (selected: boolean): CSSProperties => ({
+    padding: "8px 6px", fontSize: 14, fontWeight: 600, borderRadius: 8, minHeight: 44,
+    border: "1px solid " + (selected ? "#006f66" : "#c4d9d7"), cursor: "pointer",
+    color: selected ? "white" : "#15534e", background: selected ? "#006f66" : "#fff",
+  });
+  return (
+    <section className="not-prose" aria-label="抽屉间隙实验" style={{
+      margin: "1.25em 0", border: "1px solid #cfe3de", borderRadius: 16,
+      padding: "clamp(12px, 3vw, 22px)", color: "#183c40", background: "#f4faf8",
+    }}>
+      <div style={{ display:"flex", justifyContent:"space-between", gap:6, flexWrap:"wrap", fontSize:14 }}>
+        <strong>移动把手</strong>
+        <span style={{color:"#416662"}}>单位为毫米</span>
+      </div>
+      <svg role="img" aria-label={`销钉位置 ${mm(pin)}，抽屉中心 ${mm(drawer)}，${message}`}
+        viewBox="0 0 400 160" style={{ display:"block", width:"100%", maxWidth: 520, margin:"4px auto" }}>
+        <path d="M16 116H384" stroke="#abc9c3" strokeWidth="3" strokeLinecap="round" />
+        <path d="M16 122H384" stroke="#d4e7e2" strokeWidth="2" />
+        <g transform={`translate(${cx} 0)`}>
+          <rect x="-109" y="50" width="218" height="64" rx="9" fill="#85bcb1" stroke="#276e69" strokeWidth="1.5" />
+          <rect x="-109" y="45" width="218" height="64" rx="9" fill="#c5e8dd" stroke="#276e69" strokeWidth="1.5" />
+          <rect x={-slot} y="65" width={slot * 2} height="24" rx="11" fill="#f9fdfa" stroke="#276e69" strokeWidth="2" />
+          <path d="M0 109l-9 12h18Z" fill="#006f66" />
+          <text y="146" fill="#135c56" fontSize="17" fontWeight="600" textAnchor="middle">抽屉中心</text>
+        </g>
+        <path d="M200 25V131" stroke="#284b4d" strokeWidth="1.5" strokeDasharray="4 4" />
+        <text x="200" y="19" textAnchor="middle" fill="#395c61" fontSize="16">中线</text>
+        <g transform={`translate(${px} 0)`}>
+          <rect x="-5" y="35" width="10" height="42" rx="4" fill="#be5e28" />
+          <rect x="-32" y="29" width="64" height="12" rx="6" fill="#ec9953" stroke="#9e4920" strokeWidth="1.5"/>
+          <circle cy="77" r={radius} fill="#db7134" stroke="#923e12" strokeWidth="1.5"/>
+          <circle cy="77" r="3.5" fill="#fff2dd" />
+        </g>
+      </svg>
+      <div style={{display:"grid", gridTemplateColumns:"1fr 1fr", gap:8}}>
+        {[-1, 1].map(side => {
+          const selected = pin === 0 && drawer === returnToLine(side).drawer;
+          return <button type="button" key={side} style={button(selected)} aria-pressed={selected}
+            onClick={() => setPosition(returnToLine(side))}>
+            {side < 0 ? "从左拉到中线" : "从右推到中线"}
+          </button>;
+        })}
+      </div>
+      <input type="range" aria-label="把手位置" aria-valuetext={mm(pin) + " 毫米"}
+        min={-travel} max={travel} step={1} value={pin}
+        onChange={e => {
+          const target = Number(e.target.value);
+          setPosition(old => movePin(old.drawer, target));
+        }}
+        style={{display:"block", width:"100%", height:38, margin:"6px 0", accentColor:"#006f66", cursor:"pointer"}} />
+      <div aria-live="polite" style={{textAlign:"center", fontSize:14, fontVariantNumeric:"tabular-nums"}}>
+        <div style={{display:"flex", justifyContent:"space-evenly", gap:8, flexWrap:"wrap"}}>
+          <strong style={{color:"#964719"}}>销钉 {mm(pin)}</strong>
+          <strong style={{color:"#00665e"}}>抽屉中心 {mm(drawer)}</strong>
+        </div>
+        <div style={{color:"#416662", marginTop:4}}>{message}</div>
+      </div>
+    </section>
+  );
+}
+
+export function NonlinearityExplorer({variant}: {variant?: "backlash"} = {}) {
+  return variant === "backlash" ? <DrawerDemo /> : <ModelExplorer />;
+}
+
+function ModelExplorer() {
   const [type, setType] = useState<NlType>("hysteresis");
   const [A, setA] = useState(SPEC.hysteresis.aDef);
   const [p, setP] = useState(SPEC.hysteresis.pDef);
@@ -188,7 +276,7 @@ export function NonlinearityExplorer() {
           type: "line",
           data: loop,
           showSymbol: false,
-          lineStyle: { width: 2, color: "#1e40af" },
+          lineStyle: { width: 2, color: "#006f66" },
         },
       ],
     }),
@@ -203,9 +291,10 @@ export function NonlinearityExplorer() {
       tooltip: { trigger: "axis" },
       xAxis: {
         type: "value",
-        name: "相位 ωt (rad)",
+        name: "从波谷起的相位增量 (rad)",
         nameLocation: "middle",
         nameGap: 26,
+        splitNumber: 4,
         min: 0,
         max: 2 * Math.PI,
       },
@@ -223,14 +312,14 @@ export function NonlinearityExplorer() {
           type: "line",
           data: waveU,
           showSymbol: false,
-          lineStyle: { width: 1.5, color: "#94a3b8", type: "dashed" },
+          lineStyle: { width: 1.5, color: "#567581", type: "dashed" },
         },
         {
           name: "输出 y(t)",
           type: "line",
           data: waveY,
           showSymbol: false,
-          lineStyle: { width: 2, color: "#dc2626" },
+          lineStyle: { width: 2, color: "#b65024" },
         },
       ],
     }),
@@ -245,16 +334,16 @@ export function NonlinearityExplorer() {
       aria-label="非线性类型探索"
       className="not-prose"
       style={{
-        border: "1px solid #d1d5db",
-        borderRadius: 8,
+        border: "1px solid #cfe3de",
+        borderRadius: 16,
         margin: "24px 0",
-        padding: 16,
+        padding: "clamp(12px, 2vw, 20px)",
         background: "#fff",
         color: "#0f172a",
       }}
     >
-      <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 12 }}>
-        非线性类型探索器：输入 u = A·sin(ωt)，看 u–y 轨迹是单值曲线还是闭合环
+      <div style={{ fontWeight: 650, fontSize: 17, marginBottom: 12 }}>
+        正弦输入下的往返轨迹
       </div>
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 14 }}>
@@ -264,12 +353,13 @@ export function NonlinearityExplorer() {
             aria-pressed={t === type}
             onClick={() => pick(t)}
             style={{
-              fontSize: 13,
-              padding: "5px 12px",
+              fontSize: 14,
+              minHeight: 42,
+              padding: "7px 12px",
               borderRadius: 6,
               cursor: "pointer",
-              border: t === type ? "1px solid #1e40af" : "1px solid #cbd5e1",
-              background: t === type ? "#1e40af" : "#f8fafc",
+              border: t === type ? "1px solid #006f66" : "1px solid #cbd5e1",
+              background: t === type ? "#006f66" : "#f8fafc",
               color: t === type ? "#fff" : "#334155",
             }}
           >
@@ -278,13 +368,13 @@ export function NonlinearityExplorer() {
         ))}
       </div>
 
-      <div style={{ fontSize: 13, color: "#334155", marginBottom: 12 }}>
+      <div style={{ fontSize: 14, color: "#334155", marginBottom: 12 }}>
         <strong>{spec.name}</strong>：{spec.formula}
       </div>
 
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 24, marginBottom: 12 }}>
-        <label style={{ fontSize: 13, display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-          输入幅值 A = {A.toFixed(2)}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginBottom: 12 }}>
+        <label style={{ fontSize: 14, display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+          输入 u = A sin(ωt)，A = {A.toFixed(2)}
           <input
             aria-label="输入幅值"
             type="range"
@@ -293,10 +383,10 @@ export function NonlinearityExplorer() {
             step={spec.aStep}
             value={A}
             onChange={(e) => setA(Number(e.target.value))}
-            style={{ width: "100%", maxWidth: 200 }}
+            style={{ flex: "1 0 110px", minWidth: 0, height: 32, accentColor:"#006f66" }}
           />
         </label>
-        <label style={{ fontSize: 13, display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+        <label style={{ fontSize: 14, display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
           {spec.pLabel} = {p.toFixed(2)}
           <input
             aria-label="非线性参数"
@@ -306,105 +396,69 @@ export function NonlinearityExplorer() {
             step={spec.pStep}
             value={p}
             onChange={(e) => setP(Number(e.target.value))}
-            style={{ width: "100%", maxWidth: 200 }}
+            style={{ flex: "1 0 110px", minWidth: 0, height: 32, accentColor:"#006f66" }}
           />
         </label>
       </div>
 
-      <button onClick={() => pick("hysteresis")} style={{padding:6,marginBottom:12}}>恢复默认</button>
+      <button onClick={() => pick("hysteresis")} type="button" style={{padding:"8px 14px",minHeight:42,marginBottom:12,cursor:"pointer",border:"1px solid #c4d9d7",color:"#006f66",borderRadius:8,fontSize:14}}>恢复默认</button>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
         <div style={{ flex: "1 1 340px", minWidth: 0 }}>
-          <div ref={curveRef} style={{ width: "100%", height: 320 }} />
+          <div ref={curveRef} style={{ width: "100%", height: 272 }} />
         </div>
         <div style={{ flex: "1 1 340px", minWidth: 0 }}>
-          <div ref={timeRef} style={{ width: "100%", height: 320 }} />
+          <div ref={timeRef} style={{ width: "100%", height: 272 }} />
         </div>
       </div>
 
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+          gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 158px), 1fr))",
           gap: 8,
           marginTop: 12,
-          fontSize: 13,
+          fontSize: 14,
         }}
       >
         <div style={cellStyle}>
           <span style={labelStyle}>记忆性</span>
           <strong style={{ color: spec.memory ? "#b45309" : "#15803d" }}>
-            {spec.memory ? "有记忆（可能形成回线）" : "无记忆（单值曲线）"}
+            {spec.memory ? "有记忆" : "无记忆"}
           </strong>
         </div>
         <div style={cellStyle}>
-          <span style={labelStyle}>环面积 ∮ y du</span>
-          <strong>{r.area.toFixed(6)}</strong>
+          <span style={labelStyle}>回线面积 |∮ y du|</span>
+          <strong>{r.area.toFixed(4)}</strong>
         </div>
         <div style={cellStyle}>
-          <span style={labelStyle}>基波幅值 b₁</span>
-          <strong>{r.b1.toFixed(6)}</strong>
+          <span style={labelStyle}>基波幅值</span>
+          <strong>{r.b1.toFixed(4)}</strong>
         </div>
         <div style={cellStyle}>
-          <span style={labelStyle}>三次谐波 b₃</span>
-          <strong>{r.b3.toFixed(6)}</strong>
+          <span style={labelStyle}>三次谐波幅值</span>
+          <strong>{r.b3.toFixed(4)}</strong>
         </div>
         <div style={cellStyle}>
           <span style={labelStyle}>THD（2–25次）</span>
-          <strong>{r.thd.toFixed(4)} %</strong>
+          <strong>{r.b1 > 1e-12 ? r.thd.toFixed(2) + " %" : "无基波，无法定义"}</strong>
         </div>
         <div style={cellStyle}>
-          <span style={labelStyle}>max |y − u|</span>
-          <strong>{r.maxDev.toFixed(6)}</strong>
+          <span style={labelStyle}>最大偏差 |y − u|</span>
+          <strong>{r.maxDev.toFixed(4)}</strong>
         </div>
       </div>
 
-      <div style={{ fontSize: 13, color: "#475569", marginTop: 10 }}>
-        {spec.memory ? (
-          <>本模型依赖输入历史；当前输入行程不一定足以形成明显回线。</>
-        ) : (
-          <>本模型是无记忆静态映射 y = φ(u)，往返轨迹重合。</>
-        )}
-        {type === "hysteresis" && (
-          <>
-            {" "}
-            解析环面积 4cA = <strong>{(4 * p * A).toFixed(6)}</strong>，与实测一致；
-            这是双支教学模型的几何面积；只有定义了共轭物理量及方向，才能解释为每周期的功。
-          </>
-        )}
-        {type === "backlash" && (
-          <>
-            {" "}
-            足幅换向空程 2b = <strong>{(2 * p).toFixed(2)}</strong>；换向后输入要走完这段空程输出才动，
-            最大输出偏差不超过 b = <strong>{p.toFixed(2)}</strong>（见 max |y − u|）。
-          </>
-        )}
-        {type === "saturation" && (
-          <>
-            {" "}
-            A ≤ M 时 clip 从不触发，THD = 0，该次输入没有触发限幅；超过阈值后失真连续增加，不是阶跃跳变。
-          </>
-        )}
-        {type === "deadzone" && (
-          <>
-            {" "}
-            A ≤ a 时输出恒为 0，小信号被完全丢弃；是否产生静差或振荡还取决于完整闭环。
-          </>
-        )}
-        {type === "relay" && (
-          <>
-            {" "}
-            u = 0 处不连续，经典导数不存在；此处约定 u = 0 时取 +M，不能在跳变处直接求切线；
-            基波 b₁ = 4M/π = <strong>{((4 * p) / Math.PI).toFixed(6)}</strong>。
-          </>
-        )}
-        {type === "cubic" && (
-          <>
-            {" "}
-            奇对称 → 只有奇次谐波；基波被抬高到 A + 3βA³/4 ={" "}
-            <strong>{(A + (3 * p * A * A * A) / 4).toFixed(6)}</strong>
-            ，等效增益随幅值增大——描述函数法的出发点。
-          </>
-        )}
+      <div style={{ fontSize: 14, color: "#475569", marginTop: 10 }}>
+        {type === "hysteresis" && <>两条支路相距 2c。回线面积为 4cA = <strong>{(4 * p * A).toFixed(4)}</strong>。</>}
+        {type === "backlash" && (A > p
+          ? <>换向后，输入要走过 2b = <strong>{(2 * p).toFixed(2)}</strong>，输出才重新跟随。最大偏差不超过 b。</>
+          : <>这次往返没有走完空程。即使看不到回线，间隙仍然存在。</>)}
+        {type === "saturation" && (A > p
+          ? "波峰和波谷被削平了。减小输入幅值，看看削顶何时消失。"
+          : "输入幅值没有超过限值，正弦波完整通过。")}
+        {type === "deadzone" && (A > p ? "输入越过死区边缘后，输出才开始变化。" : "输入一直落在死区内，输出恒为零。")}
+        {type === "relay" && <>输出在零点跳变，基波幅值为 4M/π ≈ <strong>{((4 * p) / Math.PI).toFixed(4)}</strong>。</>}
+        {type === "cubic" && <>基波幅值为 A + 3βA³/4 = <strong>{(A + (3 * p * A * A * A) / 4).toFixed(4)}</strong>。{p === 0 ? "此时输出与输入相同。" : "减小三次系数，观察三次谐波的变化。"}</>}
       </div>
     </div>
   );
@@ -421,6 +475,6 @@ const cellStyle: CSSProperties = {
 };
 
 const labelStyle: CSSProperties = {
-  fontSize: 12,
-  color: "#64748b",
+  fontSize: 13,
+  color: "#526a72",
 };
