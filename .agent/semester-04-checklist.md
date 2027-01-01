@@ -53,7 +53,7 @@
 | MODERN-07 | E | modern/lqr-controller | LQR控制 | [ ] | — |
 | MODERN-08 | E | modern/multivariable-systems | 多变量系统 | [ ] | — |
 | MODERN-09 | E | modern/modern-case-study | 现代控制案例 | [ ] | — |
-| NONLINEAR-01 | E · D01 | nonlinear/nonlinear-characteristics | 非线性系统 | [x] | [技术验收](semester-04/nonlinear-01/acceptance.md) · [讨论](../docs/discuss-log/semester-04/05-nonlinear/01-nonlinear-characteristics.md) |
+| NONLINEAR-01 | E · D01 | nonlinear/nonlinear-characteristics | 非线性系统 | [x] | [技术验收](semester-04/nonlinear-01/acceptance.md) · [讨论](../docs/discuss-log/semester-04/05-nonlinear/01-nonlinear-characteristics.md) · commit:a4a7c10c9cd4c9a8a00ef2437488780cdc3519eb |
 | NONLINEAR-02 | E | nonlinear/phase-plane | 相平面 | [ ] | — |
 | NONLINEAR-03 | E | nonlinear/lyapunov-stability | Lyapunov稳定性 | [ ] | — |
 | NONLINEAR-04 | E | nonlinear/describing-function | 描述函数 | [ ] | — |
